@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "profile_id": "goai-agent-infra-researchops-m1",
+  "version": "0.1.0-proposed",
+  "status": "proposed",
+  "canonical": false,
+  "agentteams": {
+    "version_pin": "v1.2.2",
+    "tag_commit_sha": "849182af8e017168a5a200a87b1062142caf462d",
+    "api_version": "agentteams.io/v1beta1",
+    "fork_policy": "never_fork",
+    "follow_main": false,
+    "status": "official_source_verified_not_integrated",
+    "deployment": "not_deployed",
+    "collaboration_plane": "collaboration_only",
+    "manager_runtime_ids": ["qwenpaw", "openclaw", "copaw"],
+    "worker_runtime_ids": ["qwenpaw", "openclaw", "hermes", "copaw"],
+    "copaw_status": "compatibility_identifier",
+    "skill_delivery": {
+      "contract": "manager_to_worker_v1.2.2",
+      "assignment_field": "Worker.spec.skills",
+      "required_frontmatter": ["name", "description", "assign_when"],
+      "standalone_public_skill_api": "not_documented",
+      "qwenpaw_hot_reload_endpoint": "internal_runtime_implementation_do_not_depend_on_directly"
+    },
+    "normalized_events": {
+      "namespace_owner": "agentops_mis",
+      "source": "normalized_projection",
+      "not_upstream_event_contract": true
+    },
+    "license": {
+      "spdx": "Apache-2.0",
+      "applies_to": "AgentTeams_upstream_only",
+      "competition_pack_license": "owner_review_required"
+    }
+  },
+  "plane_model": {
+    "collaboration": {"system": "AgentTeams", "authority": "coordination_only", "status": "proposed"},
+    "runtime": {"systems": ["OpenClaw", "QwenPaw", "Hermes"], "authority": "execution_only", "status": "existing_but_not_integrated"},
+    "governance": {"system": "AgentOps MIS", "authority": ["Task", "Plan", "Run", "ToolCall", "PreparedAction", "Approval", "Artifact", "Evaluation", "MemoryReview", "Audit"], "status": "implemented"},
+    "scientific": {"system": "Research Lab", "authority": ["ExperimentProtocol", "Trial", "JobAttempt", "ClaimGate"], "status": "implemented"}
+  },
+  "conversation_lanes": ["intake_and_decomposition", "protocol_design", "execution_control", "reconciliation", "evidence_and_retention"],
+  "coordination": {
+    "controller_identity": "research-lead",
+    "control_mode": "central_supervision_with_bounded_lane_autonomy",
+    "lanes": [
+      {"lane_id": "intake_and_decomposition", "primary_identity": "research-lead", "model_route": "planning_route", "handoff": "bounded_refs_hash_summaries_only"},
+      {"lane_id": "protocol_design", "primary_identity": "protocol-planner", "model_route": "scientific_planning_route", "handoff": "bounded_refs_hash_summaries_only"},
+      {"lane_id": "execution_control", "primary_identity": "training-operator", "model_route": "tool_execution_route", "handoff": "bounded_refs_hash_summaries_only"},
+      {"lane_id": "reconciliation", "primary_identity": "failure-recovery", "model_route": "reliability_route", "handoff": "bounded_refs_hash_summaries_only"},
+      {"lane_id": "evidence_and_retention", "primary_identity": "evidence-auditor", "model_route": "independent_evidence_route", "handoff": "bounded_refs_hash_summaries_only"}
+    ],
+    "cross_lane_transfer": {
+      "allowed_fields": ["identity_id", "task_ref", "plan_ref", "run_ref", "skill_id", "skill_version", "skill_hash", "correlation_id", "idempotency_key", "bounded_summary", "risk_level", "tool_scope", "object_refs", "artifact_refs", "redaction_status"],
+      "transcript_transfer": "forbidden",
+      "scope_expansion": "forbidden",
+      "receiver_must_revalidate": true
+    }
+  },
+  "model_routing": {
+    "status": "proposed",
+    "routes": [
+      {"route_id": "planning_route", "primary_runtime": "qwenpaw", "fallback_runtime": "openclaw", "allowed_side_effects": ["none", "read_only"]},
+      {"route_id": "scientific_planning_route", "primary_runtime": "qwenpaw", "fallback_runtime": "openclaw", "allowed_side_effects": ["none", "read_only", "internal_authority_write_with_mis_gate"]},
+      {"route_id": "tool_execution_route", "primary_runtime": "hermes", "fallback_runtime": "openclaw", "allowed_side_effects": ["read_only", "external_compute_with_mis_gate"]},
+      {"route_id": "reliability_route", "primary_runtime": "hermes", "fallback_runtime": "qwenpaw", "allowed_side_effects": ["read_only", "external_compute_with_mis_gate"]},
+      {"route_id": "independent_evidence_route", "primary_runtime": "qwenpaw", "fallback_runtime": "openclaw", "allowed_side_effects": ["read_only", "internal_authority_write_with_mis_gate"]}
+    ],
+    "fallback_invariants": ["same_or_narrower_tool_scope", "same_immutable_object_refs", "same_action_hash", "no_silent_model_substitution_after_approval", "emit_blocked_when_no_compatible_runtime"]
+  },
+  "agent_registry_ref": "docs/competitions/goai-2026/AGENT_IDENTITY_LIST.yaml",
+  "skill_registry_ref": "docs/competitions/goai-2026/SKILL_LIST.yaml",
+  "routing": {"mode": "central_control_with_lane_specific_models", "control_identity": "research-lead", "fallback": "bounded_context_only_and_preserve_scope", "unavailable_runtime": "emit_blocked_or_degraded_candidate_event", "self_approval": "forbidden"},
+  "context_boundary": {"permitted": ["scoped_object_refs", "bounded_summaries", "content_hashes", "status", "risk_level", "correlation_id", "idempotency_key", "redaction_result"], "forbidden": ["raw_prompts", "raw_responses", "raw_matrix_messages", "transcripts", "hidden_reasoning", "token_streams", "credentials", "private_keys", "unredacted_file_bodies"]},
+  "governance": {"high_risk_flow": "mis_prepared_action_then_human_approval_then_exact_hash_execute_once", "memory": "candidate_only", "mis_authority_object_completion": "agents_may_not_self_complete", "external_object_links": "proposed_adapter_mapping_only"},
+  "human_control": {"architecture_freeze": "approval_pending", "high_risk_action": "human_approval_required", "scientific_claim": "independent_review_required", "candidate_memory_promotion": "human_review_required_separate_workflow", "controller_self_approval": "forbidden"},
+  "phase_a_limit": ["static_profile_only", "no_agentteams_deployment", "no_skill_upload", "no_network_or_external_write", "no_gpu_or_ssh_execution", "no_database_or_core_changes"]
+}

@@ -1,0 +1,561 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "trace-bundle.schema.json",
+  "title": "Candidate ResearchOps TraceBundle",
+  "description": "A deterministic, reference-only replay bundle. Every nested object is closed and carries bounded IDs, summaries, decisions, status, or hashes rather than raw content. ordered_events are strictly sorted by (sequence, occurred_at, event_id). bundle_hash is sha256 of the validator-defined normalized projection: bundle_hash and generated_at are omitted, dictionary keys are sorted, and every semantically unordered array is sorted by its stable identity key before UTF-8 canonical JSON encoding.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "trace_id",
+    "workspace_id",
+    "project_id",
+    "root_task_id",
+    "root_plan_id",
+    "root_run_id",
+    "agentteams_refs",
+    "ordered_events",
+    "object_links",
+    "approval_receipts",
+    "artifact_manifest",
+    "evaluations",
+    "claim_gate",
+    "memory_candidates",
+    "redaction_report",
+    "source_manifest",
+    "bundle_hash",
+    "generated_at",
+    "replay_state",
+    "canonical"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "trace_id": {
+      "$ref": "#/$defs/reference_id"
+    },
+    "workspace_id": {
+      "$ref": "#/$defs/reference_id"
+    },
+    "project_id": {
+      "$ref": "#/$defs/reference_id"
+    },
+    "root_task_id": {
+      "$ref": "#/$defs/reference_id"
+    },
+    "root_plan_id": {
+      "$ref": "#/$defs/reference_id"
+    },
+    "root_run_id": {
+      "$ref": "#/$defs/reference_id"
+    },
+    "protocol_hash": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/sha256"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "agentteams_refs": {
+      "$ref": "#/$defs/agentteams_refs"
+    },
+    "ordered_events": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10000,
+      "items": {
+        "$ref": "runtime-event.schema.json"
+      }
+    },
+    "object_links": {
+      "type": "array",
+      "maxItems": 10000,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/object_link"
+      }
+    },
+    "approval_receipts": {
+      "type": "array",
+      "maxItems": 1000,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/approval_receipt"
+      }
+    },
+    "artifact_manifest": {
+      "type": "array",
+      "maxItems": 10000,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/artifact_manifest_item"
+      }
+    },
+    "evaluations": {
+      "type": "array",
+      "maxItems": 1000,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/evaluation_ref"
+      }
+    },
+    "claim_gate": {
+      "$ref": "#/$defs/claim_gate"
+    },
+    "memory_candidates": {
+      "type": "array",
+      "maxItems": 1000,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/memory_candidate"
+      }
+    },
+    "redaction_report": {
+      "$ref": "#/$defs/redaction_report"
+    },
+    "source_manifest": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10000,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/source_manifest_item"
+      }
+    },
+    "bundle_hash": {
+      "$ref": "#/$defs/sha256",
+      "description": "sha256 of the normalized deterministic TraceBundle projection, excluding bundle_hash and generated_at."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 40
+    },
+    "replay_state": {
+      "enum": [
+        "complete",
+        "partial",
+        "degraded",
+        "conflicted",
+        "invalid"
+      ]
+    },
+    "canonical": {
+      "const": false
+    }
+  },
+  "$defs": {
+    "reference_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:#-]{7,159}$"
+    },
+    "object_type": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_.-]{1,79}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "bounded_summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 800,
+      "pattern": "^(?![\\s\\S]*(?:[Rr][Aa][Ww][_ -]?[Pp][Rr][Oo][Mm][Pp][Tt]|[Rr][Aa][Ww][_ -]?[Rr][Ee][Ss][Pp][Oo][Nn][Ss][Ee]|[Tt][Oo][Kk][Ee][Nn][_ -]?[Ss][Tt][Rr][Ee][Aa][Mm]|[Cc][Hh][Aa][Ii][Nn][_ -]?[Oo][Ff][_ -]?[Tt][Hh][Oo][Uu][Gg][Hh][Tt]|[Hh][Ii][Dd][Dd][Ee][Nn][_ -]?[Rr][Ee][Aa][Ss][Oo][Nn][Ii][Nn][Gg]|[Mm][Aa][Tt][Rr][Ii][Xx][_ -]?[Mm][Ee][Ss][Ss][Aa][Gg][Ee]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee][_ -]?[Kk][Ee][Yy]|[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]\\s*[:=]|[Xx]-[Aa][Pp][Ii]-[Kk][Ee][Yy]|[Xx]-[Aa][Uu][Tt][Hh]-[Tt][Oo][Kk][Ee][Nn]|[Aa][Pp][Ii][_ -]?[Kk][Ee][Yy]\\s*[:=]?|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]\\s*[:=]|[Cc][Oo][Oo][Kk][Ii][Ee]\\s*[:=]|[Tt][Oo][Kk][Ee][Nn]\\s*[:=]|[Xx][Oo][Xx][A-Za-z]-|[Xx][Aa][Pp][Pp]-|[Ss][Ee][Cc][Rr][Ee][Tt]_|[Nn][Tt][Nn]_|[Aa][Gg][Tt]_|[Aa][Gg][Tt][Oo][Kk]_|[Aa][Gg][Tt][Ss][Ee][Ss][Ss]_|AKIA[0-9A-Z]{16}|[Bb][Ee][Aa][Rr][Ee][Rr]\\s|sk-|[A-Za-z][A-Za-z0-9+.-]*://|(?:^|[\\s=:\"'(])/(?:[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*)|\\\\\\\\[A-Za-z0-9._-]+\\\\[A-Za-z0-9.$_-]+|[A-Za-z]:\\\\))[\\s\\S]{1,800}$"
+    },
+    "agentteams_refs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "team_id",
+        "conversation_refs"
+      ],
+      "properties": {
+        "version": {
+          "const": "v1.2.2"
+        },
+        "team_id": {
+          "$ref": "#/$defs/reference_id"
+        },
+        "conversation_refs": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/conversation_ref"
+          }
+        }
+      }
+    },
+    "conversation_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "conversation_id",
+        "lane_id",
+        "controller_agent_id",
+        "model_route_id",
+        "context_hash"
+      ],
+      "properties": {
+        "conversation_id": {
+          "$ref": "#/$defs/reference_id"
+        },
+        "lane_id": {
+          "$ref": "#/$defs/reference_id"
+        },
+        "controller_agent_id": {
+          "$ref": "#/$defs/reference_id"
+        },
+        "model_route_id": {
+          "$ref": "#/$defs/reference_id"
+        },
+        "context_hash": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "object_link": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_system",
+        "source_type",
+        "source_id",
+        "relation",
+        "target_system",
+        "target_type",
+        "target_id",
+        "link_hash"
+      ],
+      "properties": {
+        "source_system": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_.-]{1,79}$"
+        },
+        "source_type": {
+          "$ref": "#/$defs/object_type"
+        },
+        "source_id": {
+          "$ref": "#/$defs/reference_id"
+        },
+        "relation": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_.-]{1,79}$"
+        },
+        "target_system": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_.-]{1,79}$"
+        },
+        "target_type": {
+          "$ref": "#/$defs/object_type"
+        },
+        "target_id": {
+          "$ref": "#/$defs/reference_id"
+        },
+        "link_hash": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "approval_receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "approval_id",
+        "prepared_action_id",
+        "action_hash",
+        "decision",
+        "reviewer_type",
+        "reviewer_id",
+        "requested_by_agent_id",
+        "executor_agent_id",
+        "decided_at",
+        "expires_at"
+      ],
+      "properties": {
+        "approval_id": {
+          "$ref": "#/$defs/reference_id"
+        },
+        "prepared_action_id": {
+          "$ref": "#/$defs/reference_id"
+        },
+        "action_hash": {
+          "$ref": "#/$defs/sha256"
+        },
+        "decision": {
+          "enum": [
+            "approved",
+            "rejected",
+            "expired",
+            "cancelled"
+          ]
+        },
+        "reviewer_type": {
+          "const": "human"
+        },
+        "reviewer_id": {
+          "$ref": "#/$defs/reference_id"
+        },
+        "requested_by_agent_id": {
+          "$ref": "#/$defs/reference_id"
+        },
+        "executor_agent_id": {
+          "$ref": "#/$defs/reference_id"
+        },
+        "decided_at": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40
+        }
+      }
+    },
+    "artifact_manifest_item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact_id",
+        "artifact_type",
+        "content_hash",
+        "metadata_hash",
+        "size_bytes"
+      ],
+      "properties": {
+        "artifact_id": {
+          "$ref": "#/$defs/reference_id"
+        },
+        "artifact_type": {
+          "$ref": "#/$defs/object_type"
+        },
+        "content_hash": {
+          "$ref": "#/$defs/sha256"
+        },
+        "metadata_hash": {
+          "$ref": "#/$defs/sha256"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000000
+        }
+      }
+    },
+    "evaluation_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "evaluation_id",
+        "evaluator_id",
+        "verdict",
+        "summary",
+        "evidence_refs",
+        "content_hash"
+      ],
+      "properties": {
+        "evaluation_id": {
+          "$ref": "#/$defs/reference_id"
+        },
+        "evaluator_id": {
+          "$ref": "#/$defs/reference_id"
+        },
+        "verdict": {
+          "enum": [
+            "pass",
+            "fail",
+            "blocked",
+            "unknown"
+          ]
+        },
+        "summary": {
+          "$ref": "#/$defs/bounded_summary"
+        },
+        "evidence_refs": {
+          "type": "array",
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/reference_id"
+          }
+        },
+        "content_hash": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "claim_gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "permitted_claim_levels",
+        "blocking_reason_codes",
+        "evaluator_id",
+        "evaluated_at",
+        "content_hash"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "allowed",
+            "blocked",
+            "review_required"
+          ]
+        },
+        "permitted_claim_levels": {
+          "type": "array",
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "smoke",
+              "pilot",
+              "final_scientific"
+            ]
+          }
+        },
+        "blocking_reason_codes": {
+          "type": "array",
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_.-]{2,79}$"
+          }
+        },
+        "evaluator_id": {
+          "$ref": "#/$defs/reference_id"
+        },
+        "evaluated_at": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 40
+        },
+        "content_hash": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "memory_candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "memory_candidate_id",
+        "summary",
+        "source_refs",
+        "content_hash",
+        "invalidation_rule_code",
+        "review_status",
+        "canonical"
+      ],
+      "properties": {
+        "memory_candidate_id": {
+          "$ref": "#/$defs/reference_id"
+        },
+        "summary": {
+          "$ref": "#/$defs/bounded_summary"
+        },
+        "source_refs": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/reference_id"
+          }
+        },
+        "content_hash": {
+          "$ref": "#/$defs/sha256"
+        },
+        "invalidation_rule_code": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_.-]{2,79}$"
+        },
+        "review_status": {
+          "enum": [
+            "pending",
+            "accepted",
+            "rejected",
+            "invalidated"
+          ]
+        },
+        "canonical": {
+          "const": false
+        }
+      }
+    },
+    "redaction_report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "applied",
+        "policy",
+        "scan_status",
+        "finding_codes",
+        "report_hash"
+      ],
+      "properties": {
+        "applied": {
+          "const": true
+        },
+        "policy": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_.-]{2,79}$"
+        },
+        "scan_status": {
+          "enum": [
+            "clean",
+            "blocked"
+          ]
+        },
+        "finding_codes": {
+          "type": "array",
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_.-]{2,79}$"
+          }
+        },
+        "report_hash": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "source_manifest_item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "system",
+        "object_type",
+        "object_id",
+        "content_hash"
+      ],
+      "properties": {
+        "system": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_.-]{1,79}$"
+        },
+        "object_type": {
+          "$ref": "#/$defs/object_type"
+        },
+        "object_id": {
+          "$ref": "#/$defs/reference_id"
+        },
+        "content_hash": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    }
+  }
+}

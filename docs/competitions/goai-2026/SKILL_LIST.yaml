@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "registry_id": "researchops-goai-m1",
+  "status": "proposed",
+  "canonical": false,
+  "integration_status": "existing_but_not_integrated",
+  "skills": [
+    {"skill_id": "research-intake-plan", "version": "1.0.0", "content_hash": "sha256:2e7764beeacb226fb795fd627b5c97d75d1c45be77a9f8040650589bbde7cfba", "phase": "phase_a", "purpose": "Create a reviewable research task graph and contract candidate.", "side_effect_class": "none", "approval_policy": "not_required", "evidence_outputs": ["plan_candidate", "missing_information"], "status": "proposed"},
+    {"skill_id": "freeze-experiment-protocol", "version": "1.0.0", "content_hash": "sha256:743363b68706096bb1661e0edffce375bcc79c83d04250f9553289fdf6c26888", "phase": "phase_a", "purpose": "Prepare a versioned immutable protocol candidate from reviewed inputs.", "side_effect_class": "internal_authority_write", "approval_policy": "always", "evidence_outputs": ["protocol_artifact", "protocol_hash"], "status": "proposed"},
+    {"skill_id": "submit-governed-experiment", "version": "1.0.0", "content_hash": "sha256:edba4839d9ff56f2a9b8ff4f1be96b32720281298f7749495adcd43be19798ac", "phase": "phase_b_conditional", "purpose": "Transform an approved trial into a prepared, idempotent execution request.", "side_effect_class": "external_compute", "approval_policy": "risk_based", "evidence_outputs": ["run_reference", "job_attempt_reference", "approval_receipt"], "status": "proposed"},
+    {"skill_id": "monitor-and-reconcile-experiment", "version": "1.0.0", "content_hash": "sha256:f70b73005df315886ba705f95249632ef7d9e7702e98c3d6637f4106e0d65ca4", "phase": "phase_b_conditional", "purpose": "Read bounded status evidence and preserve uncertainty during reconciliation.", "side_effect_class": "read_only", "approval_policy": "not_required", "evidence_outputs": ["observation", "bounded_log_summary", "next_action_candidate"], "status": "proposed"},
+    {"skill_id": "recover-from-checkpoint", "version": "1.0.0", "content_hash": "sha256:148d1e9bffe477e936f02c62d4d0376d520e2afec7786f5ccd4422c60d8f7edd", "phase": "phase_b_conditional", "purpose": "Prepare a checkpoint compatibility and recovery action candidate.", "side_effect_class": "external_compute", "approval_policy": "always", "evidence_outputs": ["recovery_plan", "prepared_action_reference"], "status": "proposed"},
+    {"skill_id": "verify-research-evidence", "version": "1.0.0", "content_hash": "sha256:17760037d52d87c20b0c26709b1f92a028a1049b4dd48ea1d66ff27d6dd7e74e", "phase": "phase_b_conditional", "purpose": "Evaluate evidence completeness, protocol compatibility and claim eligibility.", "side_effect_class": "internal_authority_write", "approval_policy": "risk_based", "evidence_outputs": ["evaluation_reference", "claim_gate_result", "unsupported_items"], "status": "proposed"},
+    {"skill_id": "curate-research-memory", "version": "1.0.0", "content_hash": "sha256:1d8816e78da35d321a98bdb6d547d6f8ef559327993fddb69cbf9cd39e89fb6b", "phase": "phase_b_conditional", "purpose": "Create reviewable research-memory candidates with source and invalidation metadata.", "side_effect_class": "internal_authority_write", "approval_policy": "risk_based", "evidence_outputs": ["memory_candidate_references"], "status": "proposed"}
+  ],
+  "invariants": [
+    "Each implementation must supply a deterministic content hash and validate against the local SkillContract schema.",
+    "No Skill may self-approve, create a canonical memory, persist raw prompts or responses, or bypass a scoped MIS authority path.",
+    "Static listing is not evidence of Skill upload, assignment, or execution in AgentTeams."
+  ]
+}

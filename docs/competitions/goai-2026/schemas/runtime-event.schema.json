@@ -1,0 +1,306 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "runtime-event.schema.json",
+  "title": "Bounded RuntimeEvent Envelope",
+  "description": "A reference-only event envelope. It has no payload, prompt, response, transcript, token stream, free-form metadata, path, URI, or credential-bearing field. sequence is the deterministic per-trace order key. payload_hash is the provenance sha256 computed over the redacted normalized source payload before that payload is omitted; it is intentionally not an envelope hash and cannot be recomputed from this bounded envelope alone.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "namespace_owner",
+    "source_contract",
+    "upstream_event_contract",
+    "sequence",
+    "event_id",
+    "event_type",
+    "occurred_at",
+    "source_system",
+    "source_object_type",
+    "source_object_id",
+    "correlation_id",
+    "idempotency_key",
+    "summary",
+    "status",
+    "risk_level",
+    "external_refs",
+    "artifact_refs",
+    "redaction",
+    "payload_hash"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "namespace_owner": {
+      "const": "agentops_mis"
+    },
+    "source_contract": {
+      "const": "normalized_projection"
+    },
+    "upstream_event_contract": {
+      "const": false
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9223372036854775807
+    },
+    "event_id": {
+      "$ref": "#/$defs/reference_id"
+    },
+    "event_type": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_.-]{2,119}$"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 40
+    },
+    "source_system": {
+      "enum": [
+        "agentteams",
+        "agentops_mis",
+        "research_lab",
+        "openclaw",
+        "qwenpaw",
+        "hermes",
+        "external"
+      ]
+    },
+    "source_object_type": {
+      "$ref": "#/$defs/object_type"
+    },
+    "source_object_id": {
+      "$ref": "#/$defs/reference_id"
+    },
+    "workspace_id": {
+      "$ref": "#/$defs/nullable_reference_id"
+    },
+    "project_id": {
+      "$ref": "#/$defs/nullable_reference_id"
+    },
+    "task_id": {
+      "$ref": "#/$defs/nullable_reference_id"
+    },
+    "plan_id": {
+      "$ref": "#/$defs/nullable_reference_id"
+    },
+    "run_id": {
+      "$ref": "#/$defs/nullable_reference_id"
+    },
+    "parent_event_id": {
+      "$ref": "#/$defs/nullable_reference_id"
+    },
+    "correlation_id": {
+      "$ref": "#/$defs/reference_id"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:#-]{7,199}$"
+    },
+    "summary": {
+      "$ref": "#/$defs/bounded_summary"
+    },
+    "status": {
+      "enum": [
+        "prepared",
+        "pending",
+        "running",
+        "succeeded",
+        "failed",
+        "blocked",
+        "degraded",
+        "unknown",
+        "cancelled"
+      ]
+    },
+    "risk_level": {
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ]
+    },
+    "prepared_action_ref": {
+      "$ref": "#/$defs/nullable_reference_id"
+    },
+    "approval_ref": {
+      "$ref": "#/$defs/nullable_reference_id"
+    },
+    "action_hash": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/sha256"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "external_refs": {
+      "type": "array",
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/external_ref"
+      }
+    },
+    "artifact_refs": {
+      "type": "array",
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/artifact_ref"
+      }
+    },
+    "redaction": {
+      "$ref": "#/$defs/redaction_result"
+    },
+    "payload_hash": {
+      "$ref": "#/$defs/sha256",
+      "description": "Provenance sha256 of the omitted redacted normalized source payload; never the raw payload or an envelope digest."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "risk_level": {
+            "enum": [
+              "high",
+              "critical"
+            ]
+          }
+        },
+        "required": [
+          "risk_level"
+        ]
+      },
+      "then": {
+        "required": [
+          "prepared_action_ref",
+          "approval_ref",
+          "action_hash"
+        ],
+        "properties": {
+          "prepared_action_ref": {
+            "$ref": "#/$defs/reference_id"
+          },
+          "approval_ref": {
+            "$ref": "#/$defs/reference_id"
+          },
+          "action_hash": {
+            "$ref": "#/$defs/sha256"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "reference_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:#-]{7,159}$"
+    },
+    "nullable_reference_id": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/reference_id"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "object_type": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_.-]{1,79}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "bounded_summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 800,
+      "pattern": "^(?![\\s\\S]*(?:[Rr][Aa][Ww][_ -]?[Pp][Rr][Oo][Mm][Pp][Tt]|[Rr][Aa][Ww][_ -]?[Rr][Ee][Ss][Pp][Oo][Nn][Ss][Ee]|[Tt][Oo][Kk][Ee][Nn][_ -]?[Ss][Tt][Rr][Ee][Aa][Mm]|[Cc][Hh][Aa][Ii][Nn][_ -]?[Oo][Ff][_ -]?[Tt][Hh][Oo][Uu][Gg][Hh][Tt]|[Hh][Ii][Dd][Dd][Ee][Nn][_ -]?[Rr][Ee][Aa][Ss][Oo][Nn][Ii][Nn][Gg]|[Mm][Aa][Tt][Rr][Ii][Xx][_ -]?[Mm][Ee][Ss][Ss][Aa][Gg][Ee]|[Pp][Rr][Ii][Vv][Aa][Tt][Ee][_ -]?[Kk][Ee][Yy]|[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]\\s*[:=]|[Xx]-[Aa][Pp][Ii]-[Kk][Ee][Yy]|[Xx]-[Aa][Uu][Tt][Hh]-[Tt][Oo][Kk][Ee][Nn]|[Aa][Pp][Ii][_ -]?[Kk][Ee][Yy]\\s*[:=]?|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]\\s*[:=]|[Cc][Oo][Oo][Kk][Ii][Ee]\\s*[:=]|[Tt][Oo][Kk][Ee][Nn]\\s*[:=]|[Xx][Oo][Xx][A-Za-z]-|[Xx][Aa][Pp][Pp]-|[Ss][Ee][Cc][Rr][Ee][Tt]_|[Nn][Tt][Nn]_|[Aa][Gg][Tt]_|[Aa][Gg][Tt][Oo][Kk]_|[Aa][Gg][Tt][Ss][Ee][Ss][Ss]_|AKIA[0-9A-Z]{16}|[Bb][Ee][Aa][Rr][Ee][Rr]\\s|sk-|[A-Za-z][A-Za-z0-9+.-]*://|(?:^|[\\s=:\"'(])/(?:[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*)|\\\\\\\\[A-Za-z0-9._-]+\\\\[A-Za-z0-9.$_-]+|[A-Za-z]:\\\\))[\\s\\S]{1,800}$"
+    },
+    "external_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "system",
+        "type",
+        "id",
+        "content_hash"
+      ],
+      "properties": {
+        "system": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_.-]{1,79}$"
+        },
+        "type": {
+          "$ref": "#/$defs/object_type"
+        },
+        "id": {
+          "$ref": "#/$defs/reference_id"
+        },
+        "content_hash": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "artifact_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact_id",
+        "content_hash"
+      ],
+      "properties": {
+        "artifact_id": {
+          "$ref": "#/$defs/reference_id"
+        },
+        "kind": {
+          "$ref": "#/$defs/object_type"
+        },
+        "content_hash": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "redaction_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "applied",
+        "policy",
+        "violation_codes",
+        "safe_to_persist"
+      ],
+      "properties": {
+        "applied": {
+          "const": true
+        },
+        "policy": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_.-]{2,79}$"
+        },
+        "violation_codes": {
+          "type": "array",
+          "maxItems": 30,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_.-]{2,79}$"
+          }
+        },
+        "safe_to_persist": {
+          "const": true
+        }
+      }
+    }
+  }
+}

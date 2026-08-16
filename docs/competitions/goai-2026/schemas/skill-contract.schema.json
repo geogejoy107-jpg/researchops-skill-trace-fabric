@@ -1,0 +1,944 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "skill-contract.schema.json",
+  "title": "Candidate ResearchOps Skill Contract",
+  "description": "A bounded, deterministic contract for a reusable ResearchOps Skill. The content_hash is computed over canonical JSON with the content_hash member omitted. Consumers MUST validate data against inputs_schema/outputs_schema and the recursive security_boundary policy together; schema shape alone never authorizes raw prompt/response/message/token/reasoning, secrets, credential headers, URIs, absolute paths, payloads, bodies, content, or metadata.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "skill_id",
+    "name",
+    "version",
+    "content_hash",
+    "purpose",
+    "owner",
+    "inputs_schema",
+    "outputs_schema",
+    "invocation_conditions",
+    "dependent_tools",
+    "side_effect_class",
+    "permission_scope",
+    "approval_policy",
+    "idempotency",
+    "failure_modes",
+    "retry_policy",
+    "rollback",
+    "security_boundary",
+    "evidence_outputs",
+    "reuse_targets",
+    "status",
+    "canonical"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "skill_id": {
+      "$ref": "#/$defs/identifier"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 120
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "content_hash": {
+      "$ref": "#/$defs/sha256"
+    },
+    "purpose": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 500
+    },
+    "owner": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 120
+    },
+    "inputs_schema": {
+      "$ref": "#/$defs/bounded_object_schema"
+    },
+    "outputs_schema": {
+      "$ref": "#/$defs/bounded_object_schema"
+    },
+    "invocation_conditions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 300
+      }
+    },
+    "dependent_tools": {
+      "type": "array",
+      "maxItems": 30,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/identifier"
+      }
+    },
+    "side_effect_class": {
+      "enum": [
+        "none",
+        "read_only",
+        "internal_authority_write",
+        "external_compute",
+        "external_write",
+        "destructive"
+      ]
+    },
+    "permission_scope": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_.:*/-]{1,120}$"
+      }
+    },
+    "approval_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "risk_floor",
+        "prepared_action_required",
+        "exact_action_hash_required",
+        "independent_reviewer_required",
+        "expires_after_seconds"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "not_required",
+            "risk_based",
+            "always",
+            "deny"
+          ]
+        },
+        "risk_floor": {
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ]
+        },
+        "prepared_action_required": {
+          "type": "boolean"
+        },
+        "exact_action_hash_required": {
+          "type": "boolean"
+        },
+        "independent_reviewer_required": {
+          "type": "boolean"
+        },
+        "expires_after_seconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 86400
+        }
+      }
+    },
+    "idempotency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "required",
+        "key_fields",
+        "execute_once"
+      ],
+      "properties": {
+        "required": {
+          "type": "boolean"
+        },
+        "key_fields": {
+          "type": "array",
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/identifier"
+          }
+        },
+        "execute_once": {
+          "type": "boolean"
+        }
+      }
+    },
+    "failure_modes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/identifier"
+      }
+    },
+    "retry_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_attempts",
+        "retryable_failures",
+        "backoff"
+      ],
+      "properties": {
+        "max_attempts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "retryable_failures": {
+          "type": "array",
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/identifier"
+          }
+        },
+        "backoff": {
+          "enum": [
+            "none",
+            "fixed",
+            "exponential"
+          ]
+        }
+      }
+    },
+    "rollback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "rejection_behavior",
+        "cancel_behavior",
+        "expiry_behavior"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "none",
+            "cancel",
+            "compensating_action",
+            "manual"
+          ]
+        },
+        "rejection_behavior": {
+          "const": "no_side_effect"
+        },
+        "cancel_behavior": {
+          "enum": [
+            "not_applicable",
+            "cancel_if_safe",
+            "stop_and_reconcile",
+            "manual_intervention"
+          ]
+        },
+        "expiry_behavior": {
+          "enum": [
+            "not_applicable",
+            "reject_and_reprepare"
+          ]
+        }
+      }
+    },
+    "security_boundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "forbidden_inputs",
+        "forbidden_outputs",
+        "redaction_required",
+        "secret_handling",
+        "private_path_policy"
+      ],
+      "properties": {
+        "forbidden_inputs": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 30,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/identifier"
+          }
+        },
+        "forbidden_outputs": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 30,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/identifier"
+          }
+        },
+        "redaction_required": {
+          "const": true
+        },
+        "secret_handling": {
+          "enum": [
+            "reject",
+            "reference_only",
+            "reject_or_reference"
+          ]
+        },
+        "private_path_policy": {
+          "const": "reject_absolute_paths"
+        }
+      }
+    },
+    "evidence_outputs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/identifier"
+      }
+    },
+    "compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agentteams_version",
+        "research_lab_version",
+        "mis_contract"
+      ],
+      "properties": {
+        "agentteams_version": {
+          "const": "v1.2.2"
+        },
+        "research_lab_version": {
+          "type": "string",
+          "pattern": "^v?[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "mis_contract": {
+          "$ref": "#/$defs/identifier"
+        }
+      }
+    },
+    "reuse_targets": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 160
+      }
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "proposed",
+        "validated",
+        "deprecated",
+        "revoked"
+      ]
+    },
+    "canonical": {
+      "const": false
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "side_effect_class": {
+            "enum": [
+              "none",
+              "read_only"
+            ]
+          }
+        },
+        "required": [
+          "side_effect_class"
+        ]
+      },
+      "then": {
+        "properties": {
+          "approval_policy": {
+            "properties": {
+              "mode": {
+                "enum": [
+                  "not_required",
+                  "deny"
+                ]
+              },
+              "prepared_action_required": {
+                "const": false
+              },
+              "exact_action_hash_required": {
+                "const": false
+              },
+              "independent_reviewer_required": {
+                "const": false
+              },
+              "expires_after_seconds": {
+                "const": 0
+              }
+            }
+          },
+          "idempotency": {
+            "properties": {
+              "required": {
+                "const": false
+              },
+              "key_fields": {
+                "maxItems": 0
+              },
+              "execute_once": {
+                "const": false
+              }
+            }
+          },
+          "rollback": {
+            "properties": {
+              "mode": {
+                "const": "none"
+              },
+              "cancel_behavior": {
+                "const": "not_applicable"
+              },
+              "expiry_behavior": {
+                "const": "not_applicable"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "side_effect_class": {
+            "enum": [
+              "internal_authority_write",
+              "external_compute",
+              "external_write",
+              "destructive"
+            ]
+          }
+        },
+        "required": [
+          "side_effect_class"
+        ]
+      },
+      "then": {
+        "properties": {
+          "approval_policy": {
+            "properties": {
+              "mode": {
+                "enum": [
+                  "risk_based",
+                  "always"
+                ]
+              },
+              "prepared_action_required": {
+                "const": true
+              },
+              "exact_action_hash_required": {
+                "const": true
+              },
+              "expires_after_seconds": {
+                "minimum": 1
+              }
+            }
+          },
+          "idempotency": {
+            "properties": {
+              "required": {
+                "const": true
+              },
+              "key_fields": {
+                "minItems": 1
+              },
+              "execute_once": {
+                "const": true
+              }
+            }
+          },
+          "rollback": {
+            "properties": {
+              "expiry_behavior": {
+                "const": "reject_and_reprepare"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "side_effect_class": {
+            "enum": [
+              "external_write",
+              "destructive"
+            ]
+          }
+        },
+        "required": [
+          "side_effect_class"
+        ]
+      },
+      "then": {
+        "properties": {
+          "approval_policy": {
+            "properties": {
+              "mode": {
+                "const": "always"
+              },
+              "risk_floor": {
+                "enum": [
+                  "high",
+                  "critical"
+                ]
+              },
+              "independent_reviewer_required": {
+                "const": true
+              },
+              "expires_after_seconds": {
+                "maximum": 3600
+              }
+            }
+          },
+          "rollback": {
+            "properties": {
+              "mode": {
+                "enum": [
+                  "compensating_action",
+                  "manual"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "side_effect_class": {
+            "const": "internal_authority_write"
+          }
+        },
+        "required": [
+          "side_effect_class"
+        ]
+      },
+      "then": {
+        "properties": {
+          "approval_policy": {
+            "properties": {
+              "risk_floor": {
+                "enum": [
+                  "medium",
+                  "high",
+                  "critical"
+                ]
+              }
+            }
+          },
+          "rollback": {
+            "properties": {
+              "mode": {
+                "enum": [
+                  "compensating_action",
+                  "manual"
+                ]
+              },
+              "cancel_behavior": {
+                "enum": [
+                  "cancel_if_safe",
+                  "stop_and_reconcile",
+                  "manual_intervention"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "side_effect_class": {
+            "const": "external_compute"
+          }
+        },
+        "required": [
+          "side_effect_class"
+        ]
+      },
+      "then": {
+        "properties": {
+          "approval_policy": {
+            "properties": {
+              "risk_floor": {
+                "enum": [
+                  "medium",
+                  "high",
+                  "critical"
+                ]
+              }
+            }
+          },
+          "rollback": {
+            "properties": {
+              "mode": {
+                "enum": [
+                  "cancel",
+                  "manual"
+                ]
+              },
+              "cancel_behavior": {
+                "enum": [
+                  "cancel_if_safe",
+                  "stop_and_reconcile",
+                  "manual_intervention"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "approval_policy": {
+            "properties": {
+              "risk_floor": {
+                "enum": [
+                  "high",
+                  "critical"
+                ]
+              }
+            },
+            "required": [
+              "risk_floor"
+            ]
+          }
+        },
+        "required": [
+          "approval_policy"
+        ]
+      },
+      "then": {
+        "properties": {
+          "approval_policy": {
+            "properties": {
+              "independent_reviewer_required": {
+                "const": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "side_effect_class": {
+            "const": "destructive"
+          }
+        },
+        "required": [
+          "side_effect_class"
+        ]
+      },
+      "then": {
+        "properties": {
+          "approval_policy": {
+            "properties": {
+              "risk_floor": {
+                "const": "critical"
+              }
+            }
+          },
+          "retry_policy": {
+            "properties": {
+              "max_attempts": {
+                "maximum": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_.-]{1,119}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "bounded_object_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "properties",
+        "additionalProperties"
+      ],
+      "properties": {
+        "type": {
+          "const": "object"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "required": {
+          "type": "array",
+          "maxItems": 50,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,79}$"
+          }
+        },
+        "properties": {
+          "type": "object",
+          "maxProperties": 50,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,79}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/bounded_field_schema"
+          }
+        },
+        "additionalProperties": {
+          "const": false
+        }
+      }
+    },
+    "bounded_field_schema": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "const"
+          ],
+          "properties": {
+            "const": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 300
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enum"
+          ],
+          "properties": {
+            "enum": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 50,
+              "uniqueItems": true,
+              "items": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 300
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "string"
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "minLength": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "maxLength": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "pattern": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "format": {
+              "enum": [
+                "date-time",
+                "date"
+              ]
+            },
+            "enum": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 50,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "maxLength": 300
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": [
+                "string",
+                "null"
+              ]
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "minLength": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "maxLength": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "pattern": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "format": {
+              "enum": [
+                "date-time",
+                "date"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "integer",
+                "number"
+              ]
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "minimum": {
+              "type": "number"
+            },
+            "maximum": {
+              "type": "number"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "boolean"
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 300
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "items",
+            "maxItems"
+          ],
+          "properties": {
+            "type": {
+              "const": "array"
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "items": {
+              "$ref": "#/$defs/bounded_field_schema"
+            },
+            "minItems": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "maxItems": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            },
+            "uniqueItems": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/bounded_object_schema"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "status": "proposed",
+  "canonical": false,
+  "agentteams": {"version_pin": "v1.2.2", "tag_commit_sha": "849182af8e017168a5a200a87b1062142caf462d", "fork_policy": "never_fork", "deployment": "not_deployed", "upstream_license": "Apache-2.0", "local_adapter_status": "pending_evidence"},
+  "team": {"team_id": "goai-researchops-fleet", "role": "collaboration_plane_only", "mis_authority": false},
+  "members": [
+    {"agent_id": "research-lead", "conversation_lane": "intake_and_decomposition", "model_route": "planning_route", "skills": ["research-intake-plan"]},
+    {"agent_id": "protocol-planner", "conversation_lane": "protocol_design", "model_route": "scientific_planning_route", "skills": ["research-intake-plan", "freeze-experiment-protocol"]},
+    {"agent_id": "training-operator", "conversation_lane": "execution_control", "model_route": "tool_execution_route", "skills": ["submit-governed-experiment", "monitor-and-reconcile-experiment"]},
+    {"agent_id": "failure-recovery", "conversation_lane": "reconciliation", "model_route": "reliability_route", "skills": ["monitor-and-reconcile-experiment", "recover-from-checkpoint"]},
+    {"agent_id": "evidence-auditor", "conversation_lane": "evidence_and_retention", "model_route": "independent_evidence_route", "skills": ["verify-research-evidence", "curate-research-memory"]}
+  ],
+  "handoff_payload": {"allowed": ["scoped_object_refs", "bounded_summary", "hashes", "correlation_id", "idempotency_key", "redaction_status"], "forbidden": ["raw_prompts", "raw_responses", "transcripts", "hidden_reasoning", "tokens", "secrets", "raw_file_bodies"]},
+  "authority_invariants": ["Agents cannot self_approve", "Agents cannot complete MIS authority objects outside scoped gateway operations", "Memory writes are candidate_only", "High risk actions require PreparedAction and human Approval"]
+}
