@@ -40,8 +40,11 @@ an escalation; it never writes canonical memory or self-approves.
 
 ## Control evidence
 
-The Phase B TraceBundle orders event summaries by deterministic sequence and records
-hashes/references rather than conversation content. Local projection, ten-run hash
-stability and pure read-only replay are **implemented** and test-backed. Projection
-from a production MIS snapshot and live provider interoperability remain **pending
+The Phase B TraceBundle v2 orders event summaries by deterministic sequence and
+records hashes/references rather than conversation content. Governed successful
+events retain prepared-action, reviewer-authority, and postcondition evidence; a
+synthetic benchmark reviewer stays distinguishable and cannot satisfy the human
+review gate. Local projection, ten-run hash stability, 27 fail-closed negative cases,
+and pure read-only replay are **implemented** and test-backed. Projection from a
+production MIS snapshot and live provider interoperability remain **pending
 evidence** under a separate opt-in acceptance.

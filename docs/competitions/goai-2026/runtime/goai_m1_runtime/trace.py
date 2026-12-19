@@ -28,7 +28,17 @@ STATUS_MAP = {
     "degraded": "degraded", "unknown": "unknown", "cancelled": "cancelled",
     "canceled": "cancelled", "unavailable": "degraded",
 }
-EVENT_FIELDS = frozenset({"schema_version", "namespace_owner", "source_contract", "upstream_event_contract", "sequence", "event_id", "event_type", "occurred_at", "source_system", "source_object_type", "source_object_id", "workspace_id", "project_id", "task_id", "plan_id", "run_id", "parent_event_id", "correlation_id", "idempotency_key", "summary", "status", "risk_level", "prepared_action_ref", "approval_ref", "action_hash", "external_refs", "artifact_refs", "redaction", "payload_hash"})
+TRACE_SCHEMA_VERSION = 2
+APPROVAL_REVIEWER_TYPES = frozenset({"human", "benchmark_synthetic"})
+APPROVAL_TRIPLE_FIELDS = ("prepared_action_ref", "approval_ref", "action_hash")
+EXECUTION_EVIDENCE_FIELDS = (
+    "prepared_action_hash",
+    "approval_reviewer_type",
+    "postcondition_verifier_id",
+    "postcondition_source_ref",
+    "postcondition_observation_hash",
+)
+EVENT_FIELDS = frozenset({"schema_version", "namespace_owner", "source_contract", "upstream_event_contract", "sequence", "event_id", "event_type", "occurred_at", "source_system", "source_object_type", "source_object_id", "workspace_id", "project_id", "task_id", "plan_id", "run_id", "parent_event_id", "correlation_id", "idempotency_key", "summary", "status", "risk_level", "prepared_action_ref", "approval_ref", "action_hash", "prepared_action_hash", "approval_reviewer_type", "postcondition_verifier_id", "postcondition_source_ref", "postcondition_observation_hash", "external_refs", "artifact_refs", "redaction", "payload_hash"})
 BUNDLE_FIELDS = frozenset({"schema_version", "trace_id", "workspace_id", "project_id", "root_task_id", "root_plan_id", "root_run_id", "protocol_hash", "agentteams_refs", "ordered_events", "object_links", "approval_receipts", "artifact_manifest", "evaluations", "claim_gate", "memory_candidates", "redaction_report", "source_manifest", "bundle_hash", "generated_at", "replay_state", "canonical"})
 RECORD_FIELDS = {
     "external reference": frozenset({"system", "type", "id", "content_hash"}),
@@ -118,7 +128,7 @@ def project_runtime_event(row: Mapping[str, Any], *, sequence: int = 0, root: Ma
     if not summary or len(summary) > 800:
         raise TraceValidationError("event summary is empty or exceeds 800 characters")
     event = {
-        "schema_version": 1,
+        "schema_version": TRACE_SCHEMA_VERSION,
         "namespace_owner": "agentops_mis",
         "source_contract": "normalized_projection",
         "upstream_event_contract": False,
@@ -143,6 +153,11 @@ def project_runtime_event(row: Mapping[str, Any], *, sequence: int = 0, root: Ma
         "prepared_action_ref": row.get("prepared_action_ref"),
         "approval_ref": row.get("approval_ref"),
         "action_hash": _sha(row["action_hash"]) if row.get("action_hash") else None,
+        "prepared_action_hash": _sha(row["prepared_action_hash"]) if row.get("prepared_action_hash") else None,
+        "approval_reviewer_type": row.get("approval_reviewer_type"),
+        "postcondition_verifier_id": row.get("postcondition_verifier_id"),
+        "postcondition_source_ref": row.get("postcondition_source_ref"),
+        "postcondition_observation_hash": _sha(row["postcondition_observation_hash"]) if row.get("postcondition_observation_hash") else None,
         "external_refs": copy.deepcopy(list(row.get("external_refs") or [])),
         "artifact_refs": copy.deepcopy(list(row.get("artifact_refs") or [])),
         "redaction": {"applied": True, "policy": "bounded-projection-v1", "violation_codes": [], "safe_to_persist": True},
@@ -171,21 +186,62 @@ def project_runtime_events(snapshot: Mapping[str, Any]) -> list[dict[str, Any]]:
 def validate_runtime_event(event: Mapping[str, Any]) -> list[str]:
     issues = sensitive_issues(event)
     issues.extend(_closed_record(event, EVENT_FIELDS, "runtime event"))
-    required = {"sequence", "event_id", "event_type", "occurred_at", "source_system", "source_object_type", "source_object_id", "workspace_id", "project_id", "task_id", "plan_id", "run_id", "correlation_id", "idempotency_key", "summary", "status", "risk_level", "external_refs", "artifact_refs", "redaction", "payload_hash"}
+    if event.get("schema_version") != TRACE_SCHEMA_VERSION:
+        issues.append(
+            "runtime event schema_version is unsupported; v1 action evidence cannot be "
+            "implicitly upgraded, so re-project the source snapshot as v2"
+        )
+    required = set(EVENT_FIELDS)
     missing = sorted(required - set(event))
     if missing:
         issues.append("missing event fields: " + ", ".join(missing))
-    triple = [event.get("prepared_action_ref"), event.get("approval_ref"), event.get("action_hash")]
+    triple = [event.get(field) for field in APPROVAL_TRIPLE_FIELDS]
     if any(value is not None for value in triple) and not all(value is not None for value in triple):
         issues.append("approval triple must be all-null or all-non-null")
     if event.get("risk_level") in {"high", "critical"} and not all(value is not None for value in triple):
         issues.append("high-risk event requires PreparedAction, Approval, and action hash")
+    prepared_hash = event.get("prepared_action_hash")
+    reviewer_type = event.get("approval_reviewer_type")
+    postcondition = [
+        event.get("postcondition_verifier_id"),
+        event.get("postcondition_source_ref"),
+        event.get("postcondition_observation_hash"),
+    ]
+    if any(value is not None for value in postcondition) and not all(value is not None for value in postcondition):
+        issues.append("postcondition evidence must be all-null or all-non-null")
+    if (prepared_hash is not None or reviewer_type is not None or any(value is not None for value in postcondition)) and not all(value is not None for value in triple):
+        issues.append("execution evidence requires a complete approval triple")
+    if all(value is not None for value in triple) and (prepared_hash is None or reviewer_type is None):
+        issues.append("approval triple requires prepared-action hash and reviewer type")
+    succeeded_with_authority = event.get("status") == "succeeded" and (
+        event.get("risk_level") == "critical" or all(value is not None for value in triple)
+    )
+    if succeeded_with_authority and any(
+        event.get(field) is None for field in EXECUTION_EVIDENCE_FIELDS
+    ):
+        issues.append(
+            "succeeded governed action requires prepared-action, reviewer, and postcondition evidence"
+        )
     if event.get("risk_level") not in {"low", "medium", "high", "critical"}:
         issues.append("risk level must use the closed lowercase enum")
+    if reviewer_type is not None and reviewer_type not in APPROVAL_REVIEWER_TYPES:
+        issues.append("approval reviewer type must be human or benchmark_synthetic")
+    for field in (
+        "event_id", "source_object_id", "workspace_id", "project_id", "task_id", "plan_id",
+        "run_id", "parent_event_id", "correlation_id", "prepared_action_ref", "approval_ref",
+        "postcondition_verifier_id", "postcondition_source_ref",
+    ):
+        value = event.get(field)
+        if value is not None and REFERENCE_RE.fullmatch(str(value)) is None:
+            issues.append(f"{field} is not a valid bounded reference")
+    for field in ("action_hash", "prepared_action_hash", "postcondition_observation_hash", "payload_hash"):
+        value = event.get(field)
+        if value is not None and SHA256_RE.fullmatch(str(value)) is None:
+            issues.append(f"{field} is not a strict lowercase SHA-256 digest")
+    if _time(event.get("occurred_at")) is None:
+        issues.append("event occurrence time must be timezone-aware ISO-8601")
     if event.get("parent_event_id") == event.get("event_id"):
         issues.append("event cannot be its own parent")
-    if not SHA256_RE.fullmatch(str(event.get("payload_hash") or "")):
-        issues.append("payload hash is invalid")
     redaction = event.get("redaction")
     issues.extend(_closed_record(redaction, RECORD_FIELDS["event redaction"], "event redaction"))
     for row in event.get("external_refs") or []:
@@ -239,7 +295,7 @@ def normalized_trace_projection(bundle: Mapping[str, Any]) -> dict[str, Any]:
 def build_trace_bundle(snapshot: Mapping[str, Any], *, generated_at: str | None = None) -> dict[str, Any]:
     events = project_runtime_events(snapshot)
     bundle = {
-        "schema_version": 1,
+        "schema_version": TRACE_SCHEMA_VERSION,
         "trace_id": snapshot["trace_id"], "workspace_id": snapshot["workspace_id"], "project_id": snapshot["project_id"],
         "root_task_id": snapshot["root_task_id"], "root_plan_id": snapshot["root_plan_id"], "root_run_id": snapshot["root_run_id"],
         "protocol_hash": snapshot.get("protocol_hash"), "agentteams_refs": copy.deepcopy(snapshot["agentteams_refs"]),
@@ -261,6 +317,11 @@ def build_trace_bundle(snapshot: Mapping[str, Any], *, generated_at: str | None 
 
 def validate_trace_bundle(bundle: Mapping[str, Any]) -> list[str]:
     issues = sensitive_issues(bundle)
+    if bundle.get("schema_version") != TRACE_SCHEMA_VERSION:
+        issues.append(
+            "TraceBundle schema_version is unsupported; v1 bundles are immutable legacy "
+            "evidence and must be re-projected from source records as v2"
+        )
     unknown_bundle_fields = sorted(set(bundle) - BUNDLE_FIELDS)
     required_bundle_fields = BUNDLE_FIELDS - {"protocol_hash"}
     missing_bundle_fields = sorted(required_bundle_fields - set(bundle))
@@ -303,6 +364,22 @@ def validate_trace_bundle(bundle: Mapping[str, Any]) -> list[str]:
     artifacts = {row.get("artifact_id"): row for row in artifact_rows}
     if len(approval_by_id) != len(approval_rows):
         issues.append("approval receipt identities must be unique")
+    for receipt in approval_rows:
+        for field in (
+            "approval_id", "prepared_action_id", "reviewer_id",
+            "requested_by_agent_id", "executor_agent_id",
+        ):
+            if REFERENCE_RE.fullmatch(str(receipt.get(field) or "")) is None:
+                issues.append(f"approval receipt {field} is not a valid bounded reference")
+        if SHA256_RE.fullmatch(str(receipt.get("action_hash") or "")) is None:
+            issues.append("approval receipt action hash is invalid")
+        if receipt.get("reviewer_type") not in APPROVAL_REVIEWER_TYPES:
+            issues.append("approval receipt reviewer type must be human or benchmark_synthetic")
+        if receipt.get("decision") not in {"approved", "rejected", "expired", "cancelled"}:
+            issues.append("approval receipt decision is invalid")
+        decided, expires = _time(receipt.get("decided_at")), _time(receipt.get("expires_at"))
+        if decided is None or expires is None or decided >= expires:
+            issues.append("approval receipt must have a valid non-empty authority window")
     if len(artifacts) != len(artifact_rows):
         issues.append("artifact manifest identities must be unique")
     source_rows = list(bundle.get("source_manifest") or [])
@@ -341,6 +418,8 @@ def validate_trace_bundle(bundle: Mapping[str, Any]) -> list[str]:
             receipt = approval_by_id.get(approval_id)
             if receipt is None or receipt.get("prepared_action_id") != event.get("prepared_action_ref") or receipt.get("action_hash") != event.get("action_hash"):
                 issues.append("event approval reference is not closed by an exact receipt")
+            elif receipt.get("reviewer_type") != event.get("approval_reviewer_type"):
+                issues.append("event reviewer type is not closed by the approval receipt")
             elif event.get("status") in {"running", "succeeded"} and receipt.get("decision") != "approved":
                 issues.append("executed event cannot use a rejected or expired approval")
             elif event.get("status") in {"running", "succeeded"}:
@@ -348,13 +427,36 @@ def validate_trace_bundle(bundle: Mapping[str, Any]) -> list[str]:
                 if decided is None or occurred is None or expires is None or not decided <= occurred < expires:
                     issues.append("executed event is outside the approval window")
                 if (
-                    receipt.get("reviewer_type") != "human"
-                    or not receipt.get("requested_by_agent_id")
+                    not receipt.get("requested_by_agent_id")
                     or not receipt.get("executor_agent_id")
                     or receipt.get("requested_by_agent_id") != receipt.get("executor_agent_id")
                     or receipt.get("reviewer_id") == receipt.get("requested_by_agent_id")
                 ):
-                    issues.append("executed event requires distinct human reviewer and requester")
+                    issues.append("executed event requires a distinct authority reviewer and requester")
+        if event.get("prepared_action_ref"):
+            prepared_rows = [
+                row for row in source_rows
+                if row.get("object_type") == "PreparedAction"
+                and row.get("object_id") == event.get("prepared_action_ref")
+            ]
+            if len(prepared_rows) != 1 or prepared_rows[0].get("content_hash") != event.get("prepared_action_hash"):
+                issues.append("prepared action is not closed by an exact source-manifest hash")
+        if event.get("postcondition_verifier_id"):
+            verifier_rows = [
+                row for row in source_rows
+                if row.get("object_type") == "PostconditionVerifier"
+                and row.get("object_id") == event.get("postcondition_verifier_id")
+            ]
+            if len(verifier_rows) != 1:
+                issues.append("postcondition verifier is not closed by the source manifest")
+        if event.get("postcondition_source_ref"):
+            observation_rows = [
+                row for row in source_rows
+                if row.get("object_type") == "PostconditionObservation"
+                and row.get("object_id") == event.get("postcondition_source_ref")
+            ]
+            if len(observation_rows) != 1 or observation_rows[0].get("content_hash") != event.get("postcondition_observation_hash"):
+                issues.append("postcondition observation is not closed by an exact source-manifest hash")
     consumed_approvals = [
         (event.get("approval_ref"), event.get("prepared_action_ref"), event.get("action_hash"))
         for event in events if event.get("status") in {"running", "succeeded"} and event.get("approval_ref")
@@ -429,6 +531,15 @@ def validate_trace_bundle(bundle: Mapping[str, Any]) -> list[str]:
         if bundle.get("replay_state") == "complete":
             issues.append("complete replay requires an applied clean redaction report")
     gate = bundle.get("claim_gate") or {}
+    synthetic_executed = [
+        event.get("event_id") for event in events
+        if event.get("status") in {"running", "succeeded"}
+        and event.get("approval_reviewer_type") == "benchmark_synthetic"
+    ]
+    if synthetic_executed and gate.get("status") == "allowed":
+        issues.append(
+            "benchmark_synthetic approval cannot satisfy the production human-review claim gate"
+        )
     if gate.get("status") == "allowed" and "final_scientific" in (gate.get("permitted_claim_levels") or []):
         controller_ids = {row.get("controller_agent_id") for row in conversations}
         independent_pass = any(
@@ -441,8 +552,18 @@ def validate_trace_bundle(bundle: Mapping[str, Any]) -> list[str]:
         protocol_closed = bool(SHA256_RE.fullmatch(str(protocol_hash or ""))) and any(
             row.get("content_hash") == protocol_hash for row in source_rows
         )
-        if not independent_pass or not protocol_closed or gate.get("blocking_reason_codes") or bundle.get("replay_state") != "complete":
-            issues.append("final scientific claim requires independent passing evidence and protocol closure")
+        governed_succeeded = [
+            event for event in events
+            if event.get("status") == "succeeded" and event.get("approval_ref") is not None
+        ]
+        human_authority_closed = all(
+            event.get("approval_reviewer_type") == "human" for event in governed_succeeded
+        )
+        if not independent_pass or not protocol_closed or not human_authority_closed or gate.get("blocking_reason_codes") or bundle.get("replay_state") != "complete":
+            issues.append(
+                "final scientific claim requires independent passing evidence, protocol closure, "
+                "human authority for governed actions, and complete replay"
+            )
     if any(event.get("status") == "unknown" for event in events) and bundle.get("replay_state") == "complete":
         issues.append("unknown event cannot produce a complete replay")
     if bundle.get("canonical") is not False:

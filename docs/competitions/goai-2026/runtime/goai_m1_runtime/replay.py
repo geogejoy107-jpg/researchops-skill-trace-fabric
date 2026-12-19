@@ -19,6 +19,11 @@ def replay_trace_bundle(bundle: Mapping[str, Any]) -> dict[str, Any]:
         state_by_object[key] = {
             "status": event["status"], "sequence": event["sequence"],
             "event_id": event["event_id"], "payload_hash": event["payload_hash"],
+            "prepared_action_hash": event["prepared_action_hash"],
+            "approval_reviewer_type": event["approval_reviewer_type"],
+            "postcondition_verifier_id": event["postcondition_verifier_id"],
+            "postcondition_source_ref": event["postcondition_source_ref"],
+            "postcondition_observation_hash": event["postcondition_observation_hash"],
         }
     facts = {
         "trace_id": bundle["trace_id"], "bundle_hash": bundle["bundle_hash"],

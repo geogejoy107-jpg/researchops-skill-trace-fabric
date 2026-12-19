@@ -11,3 +11,7 @@ dist/
 .env.*
 !.env.example
 npm-debug.log*
+
+# Generated evaluation files may include per-run metadata.
+benchmarks/researchops_m1/results/*
+!benchmarks/researchops_m1/results/2026-08-*.md

@@ -178,7 +178,7 @@ def main() -> int:
 
     require(selected_skills == {skill for _, skill in SKILL_CASES}, "end-to-end run did not execute exactly seven Skills", failures)
     snapshot = {
-        "schema_version": 1,
+        "schema_version": 2,
         "trace_id": "trace-goai-e2e-001",
         **{key: refs[key] for key in ("workspace_id", "project_id")},
         "root_task_id": refs["task_id"],

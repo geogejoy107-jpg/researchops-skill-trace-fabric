@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "trace-bundle.schema.json",
   "title": "Candidate ResearchOps TraceBundle",
-  "description": "A deterministic, reference-only replay bundle. Every nested object is closed and carries bounded IDs, summaries, decisions, status, or hashes rather than raw content. ordered_events are strictly sorted by (sequence, occurred_at, event_id). bundle_hash is sha256 of the validator-defined normalized projection: bundle_hash and generated_at are omitted, dictionary keys are sorted, and every semantically unordered array is sorted by its stable identity key before UTF-8 canonical JSON encoding.",
+  "description": "A v2 deterministic, reference-only replay bundle. Governed successful events retain exact prepared-action and postcondition evidence; benchmark_synthetic authority remains distinguishable from human authority and cannot satisfy the production human-review claim gate. Every nested object is closed and carries bounded IDs, summaries, decisions, status, or hashes rather than raw content. ordered_events are strictly sorted by (sequence, occurred_at, event_id). bundle_hash is sha256 of the validator-defined normalized projection: bundle_hash and generated_at are omitted, dictionary keys are sorted, and every semantically unordered array is sorted by its stable identity key before UTF-8 canonical JSON encoding.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -30,7 +30,7 @@
   ],
   "properties": {
     "schema_version": {
-      "const": 1
+      "const": 2
     },
     "trace_id": {
       "$ref": "#/$defs/reference_id"
@@ -148,6 +148,55 @@
       "const": false
     }
   },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "claim_gate": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "const": "allowed"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "claim_gate"
+        ]
+      },
+      "then": {
+        "properties": {
+          "ordered_events": {
+            "not": {
+              "type": "array",
+              "contains": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "running",
+                      "succeeded"
+                    ]
+                  },
+                  "approval_reviewer_type": {
+                    "const": "benchmark_synthetic"
+                  }
+                },
+                "required": [
+                  "status",
+                  "approval_reviewer_type"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
   "$defs": {
     "reference_id": {
       "type": "string",
@@ -298,7 +347,10 @@
           ]
         },
         "reviewer_type": {
-          "const": "human"
+          "enum": [
+            "human",
+            "benchmark_synthetic"
+          ]
         },
         "reviewer_id": {
           "$ref": "#/$defs/reference_id"

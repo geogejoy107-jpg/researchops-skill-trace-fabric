@@ -11,7 +11,7 @@ first-party rules snapshot; competition acceptance and final schedule remain
 | Skill engineering/reuse | Skill list, seven candidate packages, binding validator | seven Skills bound and executed through local reference receipts **implemented**; upstream upload/assignment **proposed** | Live assignment evidence for interoperability claims. |
 | Governance/security | MIS approval/audit/gateway source and boundaries | **implemented** for core primitives; **existing but not integrated** with AgentTeams | Targeted existing smokes plus integration review. |
 | Scientific integrity | Research Lab protocol/provenance/claim-gate source | **implemented** for Lab; **existing but not integrated** with M1 | Research Lab test suite and bounded integration evidence. |
-| Observability/trace | schemas, projector, TraceBundle and replay smokes | local projector/generator/replay **implemented**; 19 semantic escapes rejected and 10/10 hashes stable | Production snapshot/live adapter acceptance before deployment claim. |
+| Observability/trace | schemas, projector, TraceBundle and replay smokes | v2 exact-action evidence projection/replay **implemented**; 27 semantic escapes rejected and 10/10 hashes stable | Production snapshot/live adapter acceptance before deployment claim. |
 | Open-source contribution | disclosure and future allowlist plan | **proposed** | Owner approval, licensing review, NOTICE/SBOM, separate release. |
 | Competition compliance | RULES_SNAPSHOT and checklist | **implemented** public-source snapshot; **pending evidence** at submission time | Authorized portal and schedule readback immediately before submission. |
 
@@ -20,7 +20,7 @@ first-party rules snapshot; competition acceptance and final schedule remain
 - 5/5 conversation lanes and 7/7 Skills bound.
 - Primary and compatible fallback routes verified; scope expansion and post-approval
   substitution rejected.
-- 19/19 targeted cross-object semantic escapes rejected.
+- 27/27 targeted structural and cross-object semantic escapes rejected.
 - Same snapshot rebuilt 10 times with one stable root hash.
 - Replay recorded zero file, SQLite, socket, URL, or subprocess calls.
 - End-to-end local controller produced seven decisions, seven projected source

@@ -36,6 +36,14 @@ object refs, artifact refs, redaction result and payload hash. It rejects raw pr
 responses, transcripts, hidden reasoning, token streams, credentials, large log
 bodies and raw file bodies.
 
+RuntimeEvent/TraceBundle v2 also closes the controller's exact-action evidence.
+Successful governed events retain the prepared-action hash, reviewer authority
+type, postcondition verifier/source references, and observation hash; typed source
+manifest entries close the prepared action and authoritative observation. Synthetic
+benchmark authority remains replayable but cannot satisfy the production
+human-review claim gate. V1 bundles are legacy evidence and are never implicitly
+upgraded because their missing action evidence cannot be reconstructed safely.
+
 Schema validation is only the shape gate. Every Skill invocation input/output,
 RuntimeEvent and TraceBundle must also pass the same recursive, fail-closed semantic
 rejector for sensitive field names and values, credential headers, token families,

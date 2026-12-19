@@ -6,6 +6,7 @@ from .controller import (
     HandoffReceipt,
     MultiModelController,
     OfflineAdapter,
+    PostconditionEvidence,
     RouteSelection,
 )
 from .replay import replay_trace_bundle

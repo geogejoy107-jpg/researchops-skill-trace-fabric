@@ -34,6 +34,9 @@ from goai_m1_runtime import (  # noqa: E402
 
 HASH_A = "sha256:" + "a" * 64
 HASH_B = "sha256:" + "b" * 64
+HASH_C = "sha256:" + "c" * 64
+HASH_D = "sha256:" + "d" * 64
+HASH_E = "sha256:" + "e" * 64
 GENERATED_AT = "2026-08-12T08:00:00Z"
 
 
@@ -44,7 +47,7 @@ def require(condition: bool, message: str, failures: list[str]) -> None:
 
 def base_snapshot() -> dict[str, Any]:
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "trace_id": "trace-goai-000001",
         "workspace_id": "workspace-goai-01",
         "project_id": "project-goai-001",
@@ -87,10 +90,51 @@ def base_snapshot() -> dict[str, Any]:
                 "correlation_id": "correlation-goai-01",
                 "idempotency_key": "idempotency-goai-01",
                 "risk_level": "low",
+            },
+            {
+                "runtime_event_id": "runtime-event-governed-01",
+                "runtime_connector_id": "rtc_agent_gateway_local",
+                "event_type": "tool.action.completed",
+                "status": "completed",
+                "run_id": "run-goai-0000001",
+                "task_id": "task-goai-000001",
+                "agent_id": "training-operator",
+                "input_summary": "Execute the approved bounded prepared action.",
+                "output_summary": "Approved action completed with authoritative state evidence.",
+                "raw_payload_hash": "e" * 64,
+                "created_at": "2026-08-12T07:59:30Z",
+                "source_system": "agentops_mis",
+                "source_object_type": "RunAction",
+                "source_object_id": "run-action-goai-0001",
+                "workspace_id": "workspace-goai-01",
+                "project_id": "project-goai-001",
+                "plan_id": "plan-goai-000001",
+                "correlation_id": "correlation-goai-01",
+                "idempotency_key": "idempotency-governed-goai-01",
+                "risk_level": "critical",
+                "prepared_action_ref": "prepared-action-goai-01",
+                "approval_ref": "approval-goai-0000001",
+                "action_hash": HASH_A,
+                "prepared_action_hash": HASH_C,
+                "approval_reviewer_type": "human",
+                "postcondition_verifier_id": "postcondition-verifier-goai-01",
+                "postcondition_source_ref": "postcondition-observation-goai-01",
+                "postcondition_observation_hash": HASH_D,
             }
         ],
         "object_links": [],
-        "approval_receipts": [],
+        "approval_receipts": [{
+            "approval_id": "approval-goai-0000001",
+            "prepared_action_id": "prepared-action-goai-01",
+            "action_hash": HASH_A,
+            "decision": "approved",
+            "reviewer_type": "human",
+            "reviewer_id": "reviewer-goai-00001",
+            "requested_by_agent_id": "training-operator",
+            "executor_agent_id": "training-operator",
+            "decided_at": "2026-08-12T07:58:00Z",
+            "expires_at": "2026-08-12T08:58:00Z",
+        }],
         "artifact_manifest": [],
         "evaluations": [],
         "claim_gate": {
@@ -115,6 +159,30 @@ def base_snapshot() -> dict[str, Any]:
                 "object_type": "Run",
                 "object_id": "run-goai-0000001",
                 "content_hash": HASH_B,
+            },
+            {
+                "system": "agentops_mis",
+                "object_type": "RunAction",
+                "object_id": "run-action-goai-0001",
+                "content_hash": HASH_E,
+            },
+            {
+                "system": "agentops_mis",
+                "object_type": "PreparedAction",
+                "object_id": "prepared-action-goai-01",
+                "content_hash": HASH_C,
+            },
+            {
+                "system": "agentops_mis",
+                "object_type": "PostconditionVerifier",
+                "object_id": "postcondition-verifier-goai-01",
+                "content_hash": HASH_A,
+            },
+            {
+                "system": "research_lab",
+                "object_type": "PostconditionObservation",
+                "object_id": "postcondition-observation-goai-01",
+                "content_hash": HASH_D,
             },
             {"system": "agentteams", "object_type": "Team", "object_id": "team-goai-000001", "content_hash": HASH_A},
             {"system": "agentteams", "object_type": "Conversation", "object_id": "conversation-goai-01", "content_hash": HASH_B},
@@ -202,27 +270,44 @@ def semantic_cases(bundle: Mapping[str, Any]) -> list[tuple[str, dict[str, Any]]
     cases.append(("root_reference_mismatch", rehash(root_mismatch)))
 
     rejected_receipt = copy.deepcopy(dict(bundle))
-    event = rejected_receipt["ordered_events"][0]
-    event.update({
-        "risk_level": "critical",
-        "status": "succeeded",
-        "prepared_action_ref": "prepared-action-goai-01",
-        "approval_ref": "approval-goai-0000001",
-        "action_hash": HASH_A,
-    })
-    rejected_receipt["approval_receipts"] = [{
-        "approval_id": "approval-goai-0000001",
-        "prepared_action_id": "prepared-action-goai-01",
-        "action_hash": HASH_A,
-        "decision": "rejected",
-        "reviewer_type": "human",
-        "reviewer_id": "reviewer-goai-00001",
-        "requested_by_agent_id": "training-operator",
-        "executor_agent_id": "training-operator",
-        "decided_at": "2026-08-12T07:58:00Z",
-        "expires_at": "2026-08-13T07:58:00Z",
-    }]
+    rejected_receipt["approval_receipts"][0]["decision"] = "rejected"
     cases.append(("rejected_approval_succeeded", rehash(rejected_receipt)))
+
+    missing_prepared_hash = copy.deepcopy(dict(bundle))
+    missing_prepared_hash["ordered_events"][1]["prepared_action_hash"] = None
+    cases.append(("missing_prepared_action_hash", rehash(missing_prepared_hash)))
+
+    missing_evidence_field = copy.deepcopy(dict(bundle))
+    missing_evidence_field["ordered_events"][1].pop("postcondition_source_ref")
+    cases.append(("missing_postcondition_field", rehash(missing_evidence_field)))
+
+    invalid_postcondition_hash = copy.deepcopy(dict(bundle))
+    invalid_postcondition_hash["ordered_events"][1]["postcondition_observation_hash"] = "sha256:" + "G" * 64
+    cases.append(("invalid_postcondition_hash", rehash(invalid_postcondition_hash)))
+
+    reviewer_mismatch = copy.deepcopy(dict(bundle))
+    reviewer_mismatch["approval_receipts"][0]["reviewer_type"] = "benchmark_synthetic"
+    cases.append(("reviewer_type_mismatch", rehash(reviewer_mismatch)))
+
+    pseudo_human = copy.deepcopy(dict(bundle))
+    pseudo_human["approval_receipts"][0]["reviewer_id"] = "training-operator"
+    cases.append(("pseudo_human_self_approval", rehash(pseudo_human)))
+
+    synthetic_claim = copy.deepcopy(dict(bundle))
+    synthetic_claim["ordered_events"][1]["approval_reviewer_type"] = "benchmark_synthetic"
+    synthetic_claim["approval_receipts"][0]["reviewer_type"] = "benchmark_synthetic"
+    synthetic_claim["claim_gate"].update({
+        "status": "allowed",
+        "permitted_claim_levels": ["pilot"],
+        "blocking_reason_codes": [],
+    })
+    cases.append(("synthetic_production_gate", rehash(synthetic_claim)))
+
+    legacy_v1 = copy.deepcopy(dict(bundle))
+    legacy_v1["schema_version"] = 1
+    legacy_v1["ordered_events"][0]["schema_version"] = 1
+    legacy_v1["ordered_events"][1]["schema_version"] = 1
+    cases.append(("legacy_v1_requires_reprojection", rehash(legacy_v1)))
 
     sequence_hole = copy.deepcopy(dict(bundle))
     sequence_hole["ordered_events"][0]["sequence"] = 7
@@ -306,6 +391,10 @@ def semantic_cases(bundle: Mapping[str, Any]) -> list[tuple[str, dict[str, Any]]
     unknown_bundle_field["unreviewed_extension"] = "bounded-but-not-contracted"
     cases.append(("unknown_bundle_field", rehash(unknown_bundle_field)))
 
+    unknown_event_field = copy.deepcopy(dict(bundle))
+    unknown_event_field["ordered_events"][1]["unreviewed_execution_evidence"] = HASH_A
+    cases.append(("unknown_event_field", rehash(unknown_event_field)))
+
     unknown_conversation_route = copy.deepcopy(dict(bundle))
     unknown_conversation_route["agentteams_refs"]["conversation_refs"][0]["model_route_id"] = "unknown-route-goai-01"
     cases.append(("unknown_agentteams_route", rehash(unknown_conversation_route)))
@@ -344,24 +433,83 @@ def main() -> int:
     failures: list[str] = []
     snapshot = base_snapshot()
     events = project_runtime_events(snapshot)
-    require(len(events) == 1, f"projector returned {len(events)} events", failures)
-    require([event.get("sequence") for event in events] == [0], f"projector sequence is not dense: {events}", failures)
+    require(len(events) == 2, f"projector returned {len(events)} events", failures)
+    require([event.get("sequence") for event in events] == [0, 1], f"projector sequence is not dense: {events}", failures)
+    require(
+        all(events[0].get(field) is None for field in (
+            "prepared_action_ref", "approval_ref", "action_hash", "prepared_action_hash",
+            "approval_reviewer_type", "postcondition_verifier_id",
+            "postcondition_source_ref", "postcondition_observation_hash",
+        )),
+        "read-only/no-approval projection did not retain explicit null evidence fields",
+        failures,
+    )
 
     bundles = [build_trace_bundle(copy.deepcopy(snapshot), generated_at=GENERATED_AT) for _ in range(10)]
     hashes = [bundle.get("bundle_hash") for bundle in bundles]
     require(len(set(hashes)) == 1, f"ten deterministic builds produced different hashes: {hashes}", failures)
     require(not validate_trace_bundle(bundles[0]), f"positive bundle invalid: {validate_trace_bundle(bundles[0])}", failures)
 
+    synthetic_snapshot = copy.deepcopy(snapshot)
+    synthetic_snapshot["runtime_events"][1]["approval_reviewer_type"] = "benchmark_synthetic"
+    synthetic_snapshot["approval_receipts"][0].update({
+        "reviewer_type": "benchmark_synthetic",
+        "reviewer_id": "benchmark-reviewer-goai-01",
+    })
+    try:
+        synthetic_bundle = build_trace_bundle(synthetic_snapshot, generated_at=GENERATED_AT)
+        require(
+            not validate_trace_bundle(synthetic_bundle),
+            f"review-required synthetic benchmark bundle invalid: {validate_trace_bundle(synthetic_bundle)}",
+            failures,
+        )
+        synthetic_replay, synthetic_calls = replay_without_side_effects(synthetic_bundle)
+        require(
+            synthetic_replay["events"][1]["approval_reviewer_type"] == "benchmark_synthetic",
+            "synthetic reviewer authority was not retained during replay",
+            failures,
+        )
+        require(
+            all(count == 0 for count in synthetic_calls.values()),
+            f"synthetic evidence replay performed side effects: {synthetic_calls}",
+            failures,
+        )
+    except Exception as exc:
+        failures.append(f"synthetic evidence replay failed: {type(exc).__name__}: {exc}")
+
     rejection_receipts: dict[str, str] = {}
     for name, mutated in semantic_cases(bundles[0]):
         was_rejected, receipt = rejected(mutated)
         rejection_receipts[name] = receipt
+        require(was_rejected, f"negative case {name!r} was accepted", failures)
 
     original_bytes = canonical_json(bundles[0])
     try:
         replay, calls = replay_without_side_effects(bundles[0])
         require(all(count == 0 for count in calls.values()), f"replay performed side effects: {calls}", failures)
         require(canonical_json(bundles[0]) == original_bytes, "replay mutated the input bundle", failures)
+        replay_event = replay.get("events", [None, None])[1]
+        governed_event = bundles[0]["ordered_events"][1]
+        for field in (
+            "prepared_action_hash", "approval_reviewer_type", "postcondition_verifier_id",
+            "postcondition_source_ref", "postcondition_observation_hash",
+        ):
+            require(
+                replay_event.get(field) == governed_event.get(field),
+                f"replay lost governed execution evidence field {field}",
+                failures,
+            )
+        object_key = "agentops_mis:RunAction:run-action-goai-0001"
+        object_state = replay.get("object_states", {}).get(object_key, {})
+        for field in (
+            "prepared_action_hash", "approval_reviewer_type", "postcondition_verifier_id",
+            "postcondition_source_ref", "postcondition_observation_hash",
+        ):
+            require(
+                object_state.get(field) == governed_event.get(field),
+                f"replay object state lost governed execution evidence field {field}",
+                failures,
+            )
         replay_again, calls_again = replay_without_side_effects(bundles[0])
         require(canonical_json(replay) == canonical_json(replay_again), "replay facts are not deterministic", failures)
         require(all(count == 0 for count in calls_again.values()), f"second replay performed side effects: {calls_again}", failures)
@@ -377,6 +525,9 @@ def main() -> int:
         "ok": not failures,
         "operation": "goai_m1_trace_replay_smoke",
         "deterministic_rebuilds": 10,
+        "schema_version": 2,
+        "governed_evidence_fields": 5,
+        "synthetic_reviewer_replayed": True,
         "bundle_hash": hashes[0] if hashes else None,
         "semantic_rejections": rejection_receipts,
         "read_only_replay_calls": calls,
